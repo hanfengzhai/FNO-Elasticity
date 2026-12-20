@@ -16,13 +16,21 @@ class MatFieldReader:
         if not self.file_path.is_file():
             raise ValueError(f"MAT file not found: {self.file_path}")
 
+    def available_fields(self) -> list[str]:
+        try:
+            data = scipy.io.loadmat(str(self.file_path))
+            return sorted(k for k in data if not k.startswith("__"))
+        except (NotImplementedError, ValueError, OSError):
+            with h5py.File(str(self.file_path), "r") as handle:
+                return sorted(k for k in handle.keys() if not k.startswith("#"))
+
     def read_field(self, field: str, to_torch: bool = True) -> np.ndarray | torch.Tensor:
         try:
             data = scipy.io.loadmat(str(self.file_path))
             if field not in data:
                 raise KeyError(f"Field {field!r} not found in {self.file_path}")
             arr = np.asarray(data[field], dtype=np.float32)
-        except NotImplementedError:
+        except (NotImplementedError, ValueError, OSError):
             with h5py.File(str(self.file_path), "r") as handle:
                 if field not in handle:
                     raise KeyError(f"Field {field!r} not found in {self.file_path}")
@@ -31,6 +39,15 @@ class MatFieldReader:
         if to_torch:
             return torch.from_numpy(np.ascontiguousarray(arr))
         return arr
+
+    def read_first_available(
+        self, candidates: tuple[str, ...], to_torch: bool = True
+    ) -> tuple[str, np.ndarray | torch.Tensor]:
+        fields = set(self.available_fields())
+        for name in candidates:
+            if name in fields:
+                return name, self.read_field(name, to_torch=to_torch)
+        raise KeyError(f"None of {candidates} found in {self.file_path}; available={sorted(fields)}")
 
 
 class FieldNormalizer:

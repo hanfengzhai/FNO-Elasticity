@@ -10,14 +10,14 @@ from fno_elasticity.trainer import CompositeTrainer
 
 
 class FnoElasticityRunner:
-    """Unified CLI replacing the legacy resolution-specific composite scripts."""
+    """Unified CLI supporting both legacy (xdata/sdata) and repository (Xdata/vMSdat) MAT files."""
 
     @staticmethod
     def build_parser() -> argparse.ArgumentParser:
         parser = argparse.ArgumentParser(description="Train 2D FNO for composite elasticity.")
-        parser.add_argument("--data", type=Path, required=True, help="Path to MAT dataset containing xdata and sdata")
-        parser.add_argument("--x-field", default="xdata")
-        parser.add_argument("--y-field", default="sdata")
+        parser.add_argument("--data", type=Path, default=Path("data/train.mat"))
+        parser.add_argument("--x-field", default=None, help="Override input field key (auto-detects xdata/Xdata)")
+        parser.add_argument("--y-field", default=None, help="Override target field key (auto-detects sdata/vMSdat)")
         parser.add_argument("--ntrain", type=int, default=75)
         parser.add_argument("--neval", type=int, default=25)
         parser.add_argument("--modes", type=int, default=16)
@@ -30,8 +30,20 @@ class FnoElasticityRunner:
 
     def execute(self, args: argparse.Namespace) -> dict[str, float]:
         reader = MatFieldReader(args.data)
-        x_all = reader.read_field(args.x_field, to_torch=True)
-        y_all = reader.read_field(args.y_field, to_torch=True)
+        x_all = (
+            reader.read_field(args.x_field, to_torch=True)
+            if args.x_field
+            else reader.read_first_available(("xdata", "Xdata", "X"), to_torch=True)[1]
+        )
+        y_all = (
+            reader.read_field(args.y_field, to_torch=True)
+            if args.y_field
+            else reader.read_first_available(("sdata", "vMSdat", "vMS"), to_torch=True)[1]
+        )
+        total = int(x_all.shape[0])
+        if args.ntrain <= 0 or args.neval <= 0 or (args.ntrain + args.neval) > total:
+            raise ValueError(f"ntrain={args.ntrain} + neval={args.neval} exceeds dataset size {total}")
+
         x_train, y_train = x_all[: args.ntrain], y_all[: args.ntrain]
         x_eval = x_all[args.ntrain : args.ntrain + args.neval]
         y_eval = y_all[args.ntrain : args.ntrain + args.neval]
@@ -58,5 +70,4 @@ class FnoElasticityRunner:
 if __name__ == "__main__":
     runner = FnoElasticityRunner()
     parsed = runner.build_parser().parse_args()
-    summary = runner.execute(parsed)
-    print(json.dumps(summary, indent=2))
+    print(json.dumps(runner.execute(parsed), indent=2))

@@ -15,8 +15,10 @@ class RelativeLpLoss:
 
     def __call__(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         batch = pred.shape[0]
-        diff_norm = torch.norm(pred.reshape(batch, -1) - target.reshape(batch, -1), self.p, dim=1)
-        target_norm = torch.norm(target.reshape(batch, -1), self.p, dim=1).clamp_min(self.eps)
+        diff = torch.abs(pred.reshape(batch, -1) - target.reshape(batch, -1))
+        ref = torch.abs(target.reshape(batch, -1))
+        diff_norm = torch.norm(diff, self.p, dim=1)
+        target_norm = torch.norm(ref, self.p, dim=1).clamp_min(self.eps)
         rel = diff_norm / target_norm
         return torch.mean(rel) if self.size_average else torch.sum(rel)
 

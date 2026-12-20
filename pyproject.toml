@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fno-elasticity"
-version = "2.0.0"
+version = "2.1.0"
 description = "Fourier Neural Operator for 2D linear elasticity stress fields in composite materials"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -13,7 +13,6 @@ dependencies = [
     "scipy>=1.10",
     "torch>=2.1",
     "h5py>=3.8",
-    "matplotlib>=3.7",
 ]
 
 [project.optional-dependencies]
@@ -21,3 +20,6 @@ dev = ["pytest>=7.4"]
 
 [tool.setuptools.packages.find]
 include = ["fno_elasticity*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
